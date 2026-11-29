@@ -73,12 +73,15 @@ namespace PulseFactory.Menu
             else File.Move(temporary,FilePath);
         }
 
-        internal static IEnumerator<object> RestoreWithProgress(Action<float> report)
+        internal enum RestoreStage { ReadFile, Validate, RestoreObjects }
+
+        internal static IEnumerator<object> RestoreWithProgress(Action<RestoreStage, float> report)
         {
+            report(RestoreStage.ReadFile, 0f);
             string path = FilePath;
             var read = Task.Run(() => File.ReadAllText(path));
             while (!read.IsCompleted) yield return null;
-            report(.08f);
+            report(RestoreStage.Validate, .08f);
             yield return null;
             var data = JsonUtility.FromJson<World>(read.GetAwaiter().GetResult());
             if (data == null || data.version != 1 || data.credits < 0 || data.points < 0 ||
@@ -96,13 +99,13 @@ namespace PulseFactory.Menu
                 if (!n || l.level < 0 || l.level > n.MaxLevel) throw new InvalidDataException("연구·특성 데이터가 맞지 않습니다.");
                 levels.Add(l.id,l.level);
             }
-            report(.16f);
+            report(RestoreStage.RestoreObjects, .16f);
             yield return null;
 
             const int BatchSize = 8;
             int completed = 0;
             int total = data.factories.Count + data.wires.Count * 2 + 1;
-            void ReportItem() => report(.16f + .84f * ++completed / total);
+            void ReportItem() => report(RestoreStage.RestoreObjects, .16f + .84f * ++completed / total);
             var root = Find<BuildController>().BuildingRoot;
             var connector = Find<PowerConnectionController>();
             var core = Find<Core>();

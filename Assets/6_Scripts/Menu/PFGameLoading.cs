@@ -16,6 +16,9 @@ namespace PulseFactory.Menu
 
         private RectTransform gear;
         private TextMeshProUGUI percent;
+        private TextMeshProUGUI stageLabel;
+        private Image progressFill;
+        private PFLoadingBackdrop board;
         private int displayedPercent = -1;
         private float previousTimeScale;
         private const float SceneWeight = .80f;
@@ -47,12 +50,12 @@ namespace PulseFactory.Menu
             ShowProgress(SceneWeight);
 
             // Let the Main scene initialize its gameplay services before restoring them.
+            SetStage(loadSave ? "저장 파일 읽는 중" : "공장 준비 중");
             yield return null;
             Exception error = null;
             if (loadSave)
             {
-                var restoration = PFLocalSave.RestoreWithProgress(value =>
-                    ShowProgress(SceneWeight + (.99f - SceneWeight) * value));
+                var restoration = PFLocalSave.RestoreWithProgress(ShowRestoreProgress);
                 using (restoration)
                 {
                     while (Advance(restoration, out error))
@@ -70,8 +73,26 @@ namespace PulseFactory.Menu
             }
 
             ShowProgress(1f);
+            SetStage("준비 완료");
+            board.LightUp();
             yield return new WaitForSecondsRealtime(.45f);
             Destroy(gameObject);
+        }
+
+        private void ShowRestoreProgress(PFLocalSave.RestoreStage stage, float value)
+        {
+            SetStage(stage switch
+            {
+                PFLocalSave.RestoreStage.ReadFile => "저장 파일 읽는 중",
+                PFLocalSave.RestoreStage.Validate => "저장 데이터 확인 중",
+                _ => "건물·전선 복원 중"
+            });
+            ShowProgress(Mathf.Lerp(SceneWeight, .99f, value));
+        }
+
+        private void SetStage(string text)
+        {
+            if (stageLabel.text != text) stageLabel.text = text;
         }
 
         private static bool Advance(IEnumerator steps, out Exception error)
@@ -102,22 +123,42 @@ namespace PulseFactory.Menu
             var backdrop = PFUI.Rect("Backdrop", transform, Vector2.zero, Vector2.zero);
             PFUI.Stretch(backdrop, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             backdrop.gameObject.AddComponent<Image>().color = new Color32(7, 16, 25, 255);
-            var panel = PFUI.Rect("Panel", backdrop, Vector2.zero, new Vector2(284, 112));
+            board = PFLoadingBackdrop.Attach(backdrop);
+            var panel = PFUI.Rect("Panel", backdrop, Vector2.zero, new Vector2(354, 169));
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one * .5f;
             panel.anchoredPosition = Vector2.zero;
             PFUI.Box(panel, raycast: false);
 
-            gear = PFUI.Icon("Gear", panel, "Core", new Vector2(48, 24), 64).rectTransform;
+            gear = PFUI.Icon("Gear", panel, "Core", new Vector2(93, 20), 62).rectTransform;
             gear.GetComponent<Image>().sprite = Resources.Load<Sprite>("PFLoadingGear");
             gear.pivot = Vector2.one * .5f;
-            gear.anchoredPosition += new Vector2(32, -32);
-            percent = PFUI.Text("Progress", panel, "", new Vector2(133, 24), new Vector2(120, 64), 38);
+            gear.anchoredPosition += new Vector2(31, -31);
+            percent = PFUI.Text("Progress", panel, "", new Vector2(168, 20), new Vector2(112, 62), 39);
             percent.textWrappingMode = TextWrappingModes.NoWrap;
+
+            var track = PFUI.Rect("Progress Track", panel, new Vector2(35, 96), new Vector2(284, 8));
+            var trackImage = track.gameObject.AddComponent<Image>();
+            trackImage.color = new Color32(19, 38, 47, 255);
+            trackImage.raycastTarget = false;
+            var fill = PFUI.Rect("Fill", track, Vector2.zero, Vector2.zero);
+            PFUI.Stretch(fill, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            progressFill = fill.gameObject.AddComponent<Image>();
+            progressFill.sprite = Resources.Load<Sprite>("PFLoadingBarFill");
+            progressFill.type = Image.Type.Filled;
+            progressFill.fillMethod = Image.FillMethod.Horizontal;
+            progressFill.color = PFUI.Theme ? PFUI.Theme.mint : Color.cyan;
+            progressFill.raycastTarget = false;
+
+            stageLabel = PFUI.Text("Stage", panel, "", new Vector2(20, 114), new Vector2(314, 32), 18);
+            stageLabel.alignment = TextAlignmentOptions.Center;
+            stageLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            SetStage("씬 불러오는 중");
             ShowProgress(0f);
         }
 
         private void ShowProgress(float value)
         {
+            progressFill.fillAmount = value;
             int next = Mathf.FloorToInt(value * 100f);
             if (next == displayedPercent) return;
             displayedPercent = next;
