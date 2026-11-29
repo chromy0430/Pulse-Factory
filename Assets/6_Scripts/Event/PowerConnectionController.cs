@@ -42,7 +42,7 @@ public class PowerConnectionController : MonoBehaviour
             !selectedSourcePort.IsFree || selectedSourcePort.Anchor == null))
             CancelCurrentConnection();
         if (Mouse.current == null || Time.frameCount <= enabledFrame) return;
-        if (Mouse.current.rightButton.wasPressedThisFrame ||
+        if (WorldMouseGesture.SecondaryClick ||
             (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame))
         {
             SetBuildMode(false);
@@ -54,10 +54,9 @@ public class PowerConnectionController : MonoBehaviour
             bool cycle = Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame;
             portVisuals.UpdatePointer(Mouse.current.position.ReadValue(), overUI, cycle);
             UpdatePriceHint();
-            if (!overUI && Mouse.current.leftButton.wasPressedThisFrame)
-                portVisuals.SelectHovered();
+            if (WorldMouseGesture.PrimaryClick) portVisuals.SelectHovered();
         }
-        else if (!overUI && Mouse.current.leftButton.wasPressedThisFrame)
+        else if (WorldMouseGesture.PrimaryClick)
             HandleClick();
     }
 
@@ -145,7 +144,7 @@ public class PowerConnectionController : MonoBehaviour
         if (connected)
         {
             GameSounds.Play(GameSounds.Connect);
-            CancelCurrentConnection();
+            SetBuildMode(false);
         }
         else
             StatusChanged?.Invoke($"Connection rejected. Max cable: {cableDefinition.MaxLength:0.0}m. Check ports and direction.");

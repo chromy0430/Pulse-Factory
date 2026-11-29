@@ -76,6 +76,10 @@ public class CameraMovement : MonoBehaviour
     // Unity
     // ============================================================
 
+    private Camera mainCamera;
+
+    private void Awake() => mainCamera = Camera.main;
+
     private void Update()
     {
         if (PulseFactory.Menu.PFMenuScreen.BlocksGameplay) return;
@@ -124,22 +128,33 @@ public class CameraMovement : MonoBehaviour
     // Movement
     // ============================================================
 
+    [SerializeField] private BuildGrid boardLimits;
+
     private void Move()
     {
-        Vector3 direction =
-            new Vector3(
-                moveInput.x,
-                0f,
-                moveInput.y
-            );
+        // Project the right vector to retain the movement frame at a vertical camera angle.
+        Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+        Vector3 forward = Vector3.Cross(right, Vector3.up);
+        Vector3 direction = right * moveInput.x + forward * moveInput.y;
+        var keyboard = Keyboard.current;
+        bool sprint = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+        float speed = sprint ? moveSpeed * 2f : moveSpeed;
 
         Vector3 nextPosition =
             transform.position +
             direction *
-            moveSpeed *
-            Time.deltaTime;
+            speed *
+            Time.deltaTime + DragOffset();
 
-        if (useBounds)
+        if (useBounds && boardLimits && boardLimits.IsConfigured)
+        {
+            Vector3 local = Quaternion.Inverse(boardLimits.Rotation) * (nextPosition - boardLimits.SurfaceCenter);
+            Vector2 half = boardLimits.HalfSize;
+            local.x = Mathf.Clamp(local.x, -half.x, half.x);
+            local.z = Mathf.Clamp(local.z, -half.y, half.y);
+            nextPosition = boardLimits.SurfaceCenter + boardLimits.Rotation * local;
+        }
+        else if (useBounds)
         {
             nextPosition.x =
                 Mathf.Clamp(
@@ -164,6 +179,22 @@ public class CameraMovement : MonoBehaviour
     // ============================================================
     // Debug
     // ============================================================
+
+    private Vector3 DragOffset()
+    {
+        Vector2 delta = WorldMouseGesture.Pan;
+        if (delta == Vector2.zero) return Vector3.zero;
+        if (!mainCamera) mainCamera = Camera.main;
+        if (!mainCamera) return Vector3.zero;
+
+        Vector2 point = Mouse.current.position.ReadValue();
+        var plane = new Plane(Vector3.up, transform.position);
+        Ray previous = mainCamera.ScreenPointToRay(point - delta);
+        Ray current = mainCamera.ScreenPointToRay(point);
+        return plane.Raycast(previous, out float from) && plane.Raycast(current, out float to)
+            ? (previous.GetPoint(from) - current.GetPoint(to)) * PulseFactory.Menu.PFPreferences.Current.panSensitivity
+            : Vector3.zero;
+    }
 
     [BoxGroup("Debug")]
     [Button("Reset Position")]

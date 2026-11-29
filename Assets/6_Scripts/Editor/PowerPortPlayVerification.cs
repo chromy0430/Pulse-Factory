@@ -137,6 +137,8 @@ public static class PowerPortPlayVerification
         var cable=core.Ports[4].ConnectedCable;
         Check("Pointer target click creates Source to Target cable",cable!=null && cable.SourceNode==core && cable.TargetNode==factory);
         Check("Exact target W anchor",cable!=null && cable.TargetPort==factory.Ports[3]);
+        Check("Successful placement exits cable mode and clears selection",!controller.IsBuildMode && controller.SelectedPort==null);
+        build.SelectTool(2); yield return 0.2f;
         Check("Both occupied markers grey",visuals.ColorAt(source).r<0.4f && visuals.ColorAt(Index(factory,3)).r<0.4f);
         Check("Other source markers restored",visuals.ColorAt(Index(core,0)).r>0.9f);
         Check("Occupied individual port rejected",!controller.CanSelectPort(core,core.Ports[4]));
@@ -152,6 +154,7 @@ public static class PowerPortPlayVerification
         Check("Released markers yellow",visuals.ColorAt(source).r>0.9f && visuals.ColorAt(Index(factory,3)).r>0.9f);
         controller.SelectPort(core,core.Ports[4]);
         Check("Released port reusable",controller.SelectPort(factory,factory.Ports[3]));
+        build.SelectTool(2);
         yield return 0.15f;
         controller.SelectPort(core,core.Ports[1]);
         Key(UnityEngine.InputSystem.Key.Escape); yield return 0.15f;
@@ -172,8 +175,10 @@ public static class PowerPortPlayVerification
         yield return 0.2f;
         controller.SelectPort(factory,factory.Ports[6]);
         Check("First factory output connects",controller.SelectPort(b,b.Ports[1]));
+        build.SelectTool(2);
         controller.SelectPort(factory,factory.Ports[4]);
         Check("Second factory output connects",controller.SelectPort(c,c.Ports[3]));
+        build.SelectTool(2);
         yield return 0.2f;
         Check("Output full factory cannot start",!controller.CanSelectPort(factory,factory.Ports[0]));
         Check("Output full factory all grey in source stage",visuals.ColorAt(Index(factory,0)).r<0.4f);
@@ -184,11 +189,13 @@ public static class PowerPortPlayVerification
         Check("Output full factory can still be input target",controller.CanSelectPort(factory,factory.Ports[3]) && visuals.ColorAt(Index(factory,3)).r>0.9f);
         Check("Output full factory accepts actual input",controller.SelectPort(factory,factory.Ports[3]));
         Check("Core has input0 output2 from SO",core.MaxInputs==0 && core.MaxOutputs==2);
+        build.SelectTool(2);
         controller.SelectPort(b,b.Ports[4]);
         Check("Core rejected as target",!controller.CanSelectPort(core,core.Ports[0]));
         controller.CancelCurrentConnection();
         controller.SelectPort(core,core.Ports[0]);
         Check("Out-of-range connection rejected",!controller.SelectPort(c,c.Ports[4]));
+        Check("Rejected placement keeps mode and source",controller.IsBuildMode && controller.SelectedPort==core.Ports[0]);
         yield return 0.2f;
         var before=visuals.IconCount;
         var moving=visuals.MarkerPosition(Index(c,0));
@@ -222,7 +229,7 @@ public static class PowerPortPlayVerification
         Point(Screen(core,2),0);yield return 0.1f;Point(Screen(core,2));yield return 0.2f;
         Point(Screen(particleTarget,5),0);yield return 0.1f;Point(Screen(particleTarget,5));yield return 0.2f;
         Check("Particle pointer clicks create exact cable",core.Ports[2].ConnectedCable!=null && core.Ports[2].ConnectedCable.TargetPort==particleTarget.Ports[5]);
-        build.CancelMode();yield return 0.2f;
+        Check("Successful particle click exits cable mode",!controller.IsBuildMode);
         Check("Mode exit hides shared particles",shared!=null && !shared.gameObject.activeSelf);
         visuals.Presentation=PowerPortPresentation.Billboard;
     }

@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 using System.Text.RegularExpressions;
 public class PulseModelPlayback:MonoBehaviour {
  public AnimationClip clip;
@@ -7,10 +9,59 @@ public class PulseModelPlayback:MonoBehaviour {
  public bool unifiedMaterial;
  Renderer[] parts;
  MaterialPropertyBlock block;
+ PlayableGraph playbackGraph;
+ AnimationClipPlayable clipPlayable;
+ AnimationClip boundClip;
+
+ void OnDisable() => ReleaseGraph();
+
+ void ReleaseGraph()
+ {
+  if (playbackGraph.IsValid()) playbackGraph.Destroy();
+  boundClip = null;
+ }
+
+ void EvaluateClip()
+ {
+  if (clip != boundClip)
+  {
+   ReleaseGraph();
+   if (!clip) return;
+   boundClip = clip;
+   if (!clip.legacy)
+   {
+    if (!TryGetComponent<Animator>(out var animator)) animator = gameObject.AddComponent<Animator>();
+    animator.applyRootMotion = false;
+    playbackGraph = PlayableGraph.Create("Pulse Factory model");
+    playbackGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+    clipPlayable = AnimationClipPlayable.Create(playbackGraph, clip);
+    var output = AnimationPlayableOutput.Create(playbackGraph, "Model pose", animator);
+    output.SetSourcePlayable(clipPlayable);
+    playbackGraph.Play();
+   }
+  }
+  if (!clip) return;
+
+  // The imported clip can animate its root. The building owns placement and POP transforms.
+  var root = transform;
+  var position = root.localPosition;
+  var rotation = root.localRotation;
+  var scale = root.localScale;
+  float sampleTime = Mathf.Repeat(elapsed, clip.length + 1f / 30f);
+  if (clip.legacy) clip.SampleAnimation(gameObject, sampleTime);
+  else
+  {
+   clipPlayable.SetTime(sampleTime);
+   playbackGraph.Evaluate(0f);
+  }
+  root.SetLocalPositionAndRotation(position, rotation);
+  root.localScale = scale;
+ }
+
  void Awake(){parts=GetComponentsInChildren<Renderer>();block=new MaterialPropertyBlock();}
  void Update(){
   elapsed=Time.timeSinceLevelLoad;
-  if(clip){var pos=transform.localPosition;var rot=transform.localRotation;var scale=transform.localScale;clip.SampleAnimation(gameObject,Mathf.Repeat(elapsed,clip.length+1f/30f));transform.localPosition=pos;transform.localRotation=rot;transform.localScale=scale;}
+  EvaluateClip();
   if(unifiedMaterial)return;
   foreach(var r in parts){
    string n=r.name;block.Clear();

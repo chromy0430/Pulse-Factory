@@ -71,8 +71,8 @@ namespace PulseFactory.Progression
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                if (keyboard.rKey.wasPressedThisFrame) Open(ProgressionKind.Research);
-                if (keyboard.tKey.wasPressedThisFrame) Open(ProgressionKind.Trait);
+                if (keyboard.rKey.wasPressedThisFrame) Toggle(ProgressionKind.Research);
+                else if (keyboard.tKey.wasPressedThisFrame) Toggle(ProgressionKind.Trait);
                 if (keyboard.escapeKey.wasPressedThisFrame) Close();
             }
             if (!IsOpen) return;
@@ -132,6 +132,12 @@ namespace PulseFactory.Progression
             balance=PFUI.Text("Balance",overlay,"",Vector2.zero,Vector2.zero,12);
             balance.gameObject.SetActive(false);
             overlay.gameObject.SetActive(false);
+        }
+
+        private void Toggle(ProgressionKind value)
+        {
+            if (IsOpen && kind == value) Close();
+            else Open(value);
         }
 
         public void Open(ProgressionKind value)

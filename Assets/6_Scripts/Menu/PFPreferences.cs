@@ -7,6 +7,7 @@ namespace PulseFactory.Menu
         public float master=.8f, music=.6f, effects=.8f;
         public bool mute, fullscreen, invertWheel;
         public float zoom=1;
+        public float panSensitivity = 1f, orbitSensitivity = 1f;
         private const string Key="PF.Settings.1";
         private static PFPreferences applied;
         private static bool defaultFullscreen;

@@ -22,7 +22,6 @@ namespace PulseFactory.Menu
         private readonly System.Collections.Generic.List<(CanvasGroup group,bool interactable)> blockedCanvases=new();
         private bool open, leaving, restored;
         private static int consumedFrame=-1;
-        private static bool loadOnStart;
         private static string message;
         private InputAction escape;
         private bool escapeRequested, escapeHeld;
@@ -34,9 +33,10 @@ namespace PulseFactory.Menu
         }
         private void OnEscape(InputAction.CallbackContext context) => escapeRequested=true;
         private static PFMenuScreen active;
-        public static bool BlocksGameplay => active && (active.open || active.leaving || Time.frameCount==consumedFrame);
+        public static bool BlocksGameplay => PFGameLoading.IsLoading ||
+            (active && (active.open || active.leaving || Time.frameCount==consumedFrame));
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() {active=null;loadOnStart=false;message=null;consumedFrame=-1;}
+        private static void ResetStatics() {active=null;message=null;consumedFrame=-1;}
         private void Awake()
         {
             active=this; dialog.SetActive(false);
@@ -54,12 +54,6 @@ namespace PulseFactory.Menu
         {
             yield return null;
             if (titleScene) { Select(continueGame.interactable?continueGame:startNew); yield break; }
-            if (loadOnStart)
-            {
-                loadOnStart=false;
-                try { PFLocalSave.Load(); }
-                catch (Exception ex) {message="불러오기 실패 · "+ex.Message;leaving=true;SceneManager.LoadScene("Menu");yield break;}
-            }
             restored=true;
         }
         private static void Bind(Button b,UnityEngine.Events.UnityAction a)
@@ -78,12 +72,18 @@ namespace PulseFactory.Menu
             escapeHeld=down;
             if (!pressed) return;
             escapeRequested=false;
-            if (leaving) return;
-            if (open) Close(); else Open();
+            if (leaving || PFGameLoading.IsLoading) return;
+            if (open) Close();
+            else if (PulseFactory.Progression.ProgressionUI.IsOpen)
+            {
+                consumedFrame = Time.frameCount;
+                FindFirstObjectByType<PulseFactory.Progression.ProgressionUI>()?.Close();
+            }
+            else Open();
         }
         public void Open()
         {
-            if (open || leaving) return;
+            if (open || leaving || PFGameLoading.IsLoading) return;
             consumedFrame=Time.frameCount; open=true;
             previousScale=Time.timeScale;
             if (!titleScene)
@@ -126,11 +126,14 @@ namespace PulseFactory.Menu
                 status.text="다시 누르면 새 게임을 시작합니다. 저장 시 기존 공장을 덮어씁니다.";
                 return;
             }
-            leaving=true;loadOnStart=load;Time.timeScale=1;SceneManager.LoadScene("Main");
+            leaving = true;
+            PFGameLoading.Begin(load);
         }
+        internal static void ReportLoadFailure(string reason) => message = "불러오기 실패 · " + reason;
+
         private bool SaveWorld()
         {
-            if (!restored) return false;
+            if (!restored || PFGameLoading.IsLoading) return false;
             try { PFLocalSave.Save();options.Feedback("공장을 저장했습니다");return true; }
             catch(Exception ex){options.Feedback("저장 실패 · "+ex.Message);return false;}
         }

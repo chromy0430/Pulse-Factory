@@ -48,6 +48,12 @@ public class CameraZoom : MonoBehaviour
     [SerializeField]
     private float zoomSmoothTime = 0.12f;
 
+    [BoxGroup("Zoom Settings"), Range(0f, 1f), SerializeField]
+    private float overviewFogMultiplier = 1f;
+
+    private float baseFogDensity;
+    private bool fogAdjusted;
+
 
     // ============================================================
     // Runtime
@@ -72,7 +78,13 @@ public class CameraZoom : MonoBehaviour
     private float defaultDistance;
 
 
-    private Vector3 zoomDirection;
+    [BoxGroup("Orbit"), MinValue(1f), SerializeField]
+    private float orbitSpeed = 90f;
+
+    private Transform viewTarget;
+    private Vector3 focusOffset;
+    private float basePitch;
+    private float yaw;
 
     private float zoomVelocity;
 
@@ -109,23 +121,23 @@ public class CameraZoom : MonoBehaviour
         Vector3 initialOffset =
             cinemachineFollow.FollowOffset;
 
-        defaultDistance =
-            initialOffset.magnitude;
-
-        if (defaultDistance <= 0.001f)
+        viewTarget = cinemachineFollow.FollowTarget;
+        if (!viewTarget || viewTarget.forward.y >= -0.001f || initialOffset.y <= 0f)
         {
             Debug.LogError(
-                "[CameraZoom] Follow Offset의 길이가 0입니다.",
+                "[CameraZoom] 지면을 향하는 Follow Target과 양수 높이의 Follow Offset이 필요합니다.",
                 this);
-
             enabled = false;
             return;
         }
 
-        // 현재 카메라 방향을 그대로 저장한다.
-        // 줌을 해도 이 방향은 변하지 않는다.
-        zoomDirection =
-            initialOffset.normalized;
+        // Orbit the point already at the center of the authored camera view.
+        Vector3 forward = viewTarget.forward;
+        float groundDistance = -initialOffset.y / forward.y;
+        focusOffset = initialOffset + forward * groundDistance;
+        basePitch = Mathf.Asin(-forward.y) * Mathf.Rad2Deg;
+        yaw = viewTarget.eulerAngles.y;
+        defaultDistance = Mathf.Clamp(groundDistance, minDistance, maxDistance);
 
         currentDistance =
             defaultDistance;
@@ -135,9 +147,20 @@ public class CameraZoom : MonoBehaviour
     }
 
 
+    private void OnEnable() => baseFogDensity = RenderSettings.fogDensity;
+
+    private void OnDisable()
+    {
+        if (fogAdjusted && gameObject.scene == UnityEngine.SceneManagement.SceneManager.GetActiveScene())
+            RenderSettings.fogDensity = baseFogDensity;
+        fogAdjusted = false;
+    }
+
     private void Update()
     {
-        if (PulseFactory.Menu.PFMenuScreen.BlocksGameplay) return;
+        if (PulseFactory.Menu.PFMenuScreen.BlocksGameplay || PulseFactory.Progression.ProgressionUI.IsOpen)
+            return;
+        ReadOrbitInput();
         ReadZoomInput();
         UpdateZoom();
     }
@@ -147,9 +170,17 @@ public class CameraZoom : MonoBehaviour
     // Input
     // ============================================================
 
+    private void ReadOrbitInput()
+    {
+        float drag = WorldMouseGesture.Orbit;
+        if (drag == 0f) return;
+        float turn = drag * (2f * orbitSpeed / Mathf.Max(1, Screen.height));
+        yaw = Mathf.Repeat(yaw + turn * PulseFactory.Menu.PFPreferences.Current.orbitSensitivity, 360f);
+    }
+
     private void ReadZoomInput()
     {
-        if (PulseFactory.Progression.ProgressionUI.IsOpen || BuildPointer.IsOverUI()) return;
+        if (BuildPointer.IsOverUI()) return;
         if (Mouse.current == null)
             return;
 
@@ -201,9 +232,27 @@ public class CameraZoom : MonoBehaviour
                 ref zoomVelocity,
                 zoomSmoothTime);
 
-        cinemachineFollow.FollowOffset =
-            zoomDirection *
-            currentDistance;
+        if (Mathf.Abs(currentDistance - targetDistance) < .005f)
+        {
+            currentDistance = targetDistance;
+            zoomVelocity = 0f;
+        }
+
+        float overview = Mathf.InverseLerp(defaultDistance, maxDistance, currentDistance);
+        if (overviewFogMultiplier < 1f && RenderSettings.fog)
+        {
+            float fogBlend = Mathf.InverseLerp(.35f, 1f, overview);
+            float density = baseFogDensity * Mathf.SmoothStep(1f, overviewFogMultiplier, fogBlend);
+            if (!Mathf.Approximately(RenderSettings.fogDensity, density))
+            {
+                RenderSettings.fogDensity = density;
+                fogAdjusted = true;
+            }
+        }
+        float pitch = Mathf.SmoothStep(basePitch, 90f, overview);
+        var orientation = Quaternion.Euler(pitch, yaw, 0f);
+        viewTarget.rotation = orientation;
+        cinemachineFollow.FollowOffset = focusOffset - (orientation * Vector3.forward) * currentDistance;
     }
 
 

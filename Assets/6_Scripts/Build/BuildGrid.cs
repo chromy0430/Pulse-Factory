@@ -50,7 +50,7 @@ public sealed class BuildGrid : MonoBehaviour
         if (Mathf.Abs(local.x) + half.x > HalfSize.x + 0.0001f ||
             Mathf.Abs(local.z) + half.y > HalfSize.y + 0.0001f)
         {
-            reason = "Outside board";
+            reason = "보드 경계 밖입니다 · 건물 전체를 안쪽에 놓으세요";
             return false;
         }
         // Every placeholder has a stable root collider; pulse animation moves only Visual.
@@ -66,10 +66,10 @@ public sealed class BuildGrid : MonoBehaviour
         {
             if (overlaps[i] == null || overlaps[i] == board) continue;
             if (overlaps[i].GetComponentInParent<PowerNode>() == null) continue;
-            reason = "Overlaps another building";
+            reason = "다른 건물과 겹칩니다";
             return false;
         }
-        reason = "Left click to place | Right click / ESC to cancel";
+        reason = "좌클릭 배치 · Q/E 건물 회전";
         return true;
     }
 

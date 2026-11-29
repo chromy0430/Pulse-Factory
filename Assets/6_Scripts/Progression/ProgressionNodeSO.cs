@@ -24,7 +24,7 @@ namespace PulseFactory.Progression
         [Min(0)] public int creditCost = 100;
         [Min(0)] public int researchCost;
         [Min(1)] public int maxLevel = 1;
-        [Min(1)] public float costMultiplier = 1;
+        [Min(1), Tooltip("특성의 크레딧 비용은 단계당 50씩 증가합니다. 이 배율은 연구 포인트 등 그 외 비용에 적용됩니다.")] public float costMultiplier = 1;
         public ProgressionEffect effect;
         public float amount = 1;
         public BuildingDefinitionSO building;
@@ -35,6 +35,9 @@ namespace PulseFactory.Progression
         private void OnValidate() => NotifyChanged();
         public long Cost(int level, bool points = false)
         {
+            if (kind == ProgressionKind.Trait && !points)
+                return Math.Max(0, creditCost) + Math.Max(0, level) * 50L;
+
             double value = Math.Max(0, points ? researchCost : creditCost) * Math.Pow(Math.Max(1, costMultiplier), Math.Max(0, level));
             return double.IsNaN(value) || value >= long.MaxValue ? long.MaxValue : (long)Math.Ceiling(value);
         }

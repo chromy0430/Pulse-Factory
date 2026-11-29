@@ -262,10 +262,11 @@ public class PowerCable : MonoBehaviour
             yield break;
         }
 
+        pulseVisual.position = SourcePort.Anchor.position;
+        var travelDirection = TargetPort.Anchor.position - pulseVisual.position;
+        if (travelDirection.sqrMagnitude > .0001f)
+            pulseVisual.rotation = Quaternion.LookRotation(travelDirection, Vector3.up);
         pulseVisual.gameObject.SetActive(true);
-
-        pulseVisual.position =
-            SourcePort.Anchor.position;
 
         float speed = Definition.PulseSpeed;
         while (Vector3.Distance(

@@ -26,6 +26,13 @@ public class BuildingRuntime : PowerNode
         set => popNumber = Mathf.Clamp(value, 0, 5);
     }
 
+    public int StatusRevision { get; private set; }
+    public float LastReceived { get; private set; }
+    public float LastOutput { get; private set; }
+    public bool HeldPulse { get; private set; }
+    public long LastCredits { get; private set; }
+    public long LastResearch { get; private set; }
+
     public BuildingDefinitionSO BuildingData => definition;
     public void Initialize(BuildingDefinitionSO value)
     {
@@ -74,6 +81,11 @@ public class BuildingRuntime : PowerNode
         if (definition == null)
             return pulse;
 
+        var wallet = CreditWallet.Instance;
+        var progress = PulseFactory.Progression.ProgressionState.Instance;
+        long credits = wallet ? wallet.CurrentCredit : 0;
+        long research = progress ? progress.ResearchPoints : 0;
+        LastReceived = pulse.Power;
         foreach (BuildingEffectSO effect
                  in definition.Effects)
         {
@@ -85,6 +97,11 @@ public class BuildingRuntime : PowerNode
                 ref pulse);
         }
 
+        LastCredits = wallet ? wallet.CurrentCredit - credits : 0;
+        LastResearch = progress ? progress.ResearchPoints - research : 0;
+        HeldPulse = !pulse.TryGetOutgoing(out var outgoing);
+        LastOutput = HeldPulse ? 0 : outgoing.Power;
+        StatusRevision++;
         // 4. 가공된 Pulse를 다음 공장으로 전달
         return pulse;
     }

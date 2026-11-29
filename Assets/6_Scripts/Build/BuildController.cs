@@ -27,7 +27,20 @@ public sealed class BuildController : MonoBehaviour
     public Transform BuildingRoot => buildingRoot;
     private BuildGhost ghost;
     private int selectionFrame;
+    private int quarterTurns;
+
+    private Quaternion PlacementTurn => Quaternion.Euler(0f, quarterTurns * 90f, 0f);
+
+    private Vector2 PlacementFootprint
+    {
+        get
+        {
+            Vector2 size = SelectedDefinition.PlacementSize;
+            return (quarterTurns & 1) == 0 ? size : new Vector2(size.y, size.x);
+        }
+    }
     private bool demolitionMode;
+    public ConstructionReceipt DemolitionTarget { get; private set; }
 
     private bool ValidateDefinition(BuildingDefinitionSO value) => value != null &&
         value.Prefab != null && value.Prefab.GetComponent<BuildingRuntime>() != null &&
@@ -73,7 +86,7 @@ public sealed class BuildController : MonoBehaviour
             return;
         }
         if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) ||
-            (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame))
+            WorldMouseGesture.SecondaryClick)
         {
             CancelMode();
             panel.SetOpen(false);
@@ -85,13 +98,18 @@ public sealed class BuildController : MonoBehaviour
             return;
         }
         if (SelectedDefinition == null || Mouse.current == null || ghost == null) return;
+        if (keyboard != null)
+        {
+            int turn = (keyboard.eKey.wasPressedThisFrame ? 1 : 0) - (keyboard.qKey.wasPressedThisFrame ? 1 : 0);
+            quarterTurns = (quarterTurns + turn + 4) % 4;
+        }
         bool projected = grid.TryProject(mainCamera.ScreenPointToRay(Mouse.current.position.ReadValue()), out var position);
         bool show = projected && !BuildPointer.IsOverUI() && !panel.IsOpen;
         ghost.gameObject.SetActive(show);
         CanPlace = false;
         if (!show) return;
         PreviewPosition = position;
-        CanPlace = grid.CanPlace(position, SelectedDefinition.PlacementSize, out string reason);
+        CanPlace = grid.CanPlace(position, PlacementFootprint, out string reason);
         var progressionPolicy = GetComponent<PulseFactory.Progression.ProgressionBuildPolicy>();
         bool capacityDenied = CanPlace && progressionPolicy != null && !progressionPolicy.CanBuild(out reason);
         if (capacityDenied) CanPlace = false;
@@ -101,9 +119,9 @@ public sealed class BuildController : MonoBehaviour
             reason = paymentReason;
         }
         PlacementStatus = reason;
-        ghost.Refresh(grid, position, CanPlace);
+        ghost.Refresh(grid, position, PlacementTurn, CanPlace);
         panel.SetStatus(SelectedDefinition.name + " | " + reason);
-        if (Time.frameCount > selectionFrame && Mouse.current.leftButton.wasPressedThisFrame)
+        if (Time.frameCount > selectionFrame && WorldMouseGesture.PrimaryClick)
         {
             if (capacityDenied) GameSounds.Play(GameSounds.Capacity);
             else if (CanPlace) PlaceAt(position);
@@ -169,7 +187,7 @@ public sealed class BuildController : MonoBehaviour
         }
         position = grid.Snap(position);
         Physics.SyncTransforms();
-        if (!grid.CanPlace(position, SelectedDefinition.PlacementSize, out _)) return null;
+        if (!grid.CanPlace(position, PlacementFootprint, out _)) return null;
         if (!ConstructionReceipt.CanPay(SelectedDefinition.BuildCost, out var reason))
         {
             PlacementStatus = reason;
@@ -177,7 +195,7 @@ public sealed class BuildController : MonoBehaviour
             return null;
         }
         var definition = SelectedDefinition;
-        GameObject instance = Instantiate(definition.Prefab, position, grid.Rotation, buildingRoot);
+        GameObject instance = Instantiate(definition.Prefab, position, grid.Rotation * PlacementTurn, buildingRoot);
         instance.name = definition.name;
         BuildingRuntime runtime = instance.GetComponent<BuildingRuntime>();
         runtime.Initialize(definition);
@@ -197,6 +215,7 @@ public sealed class BuildController : MonoBehaviour
         var mouse = Mouse.current;
         var target = mouse != null && !BuildPointer.IsOverUI()
             ? DemolitionPicker.Pick(mainCamera, mouse.position.ReadValue()) : null;
+        DemolitionTarget = target;
         if (!target || !target.Available)
         {
             panel.SetStatus("철거 · 건물 또는 전선을 가리키세요 · ESC 취소");
@@ -204,13 +223,15 @@ public sealed class BuildController : MonoBehaviour
         }
         string label = target.Cable ? "전선" : target.GetComponent<PowerNode>().DisplayName;
         panel.SetStatus($"철거 · {label} · 환급 {target.Quote()} 크레딧 · 좌클릭 확정");
-        if (mouse.leftButton.wasPressedThisFrame) target.Demolish();
+        if (WorldMouseGesture.PrimaryClick) target.Demolish();
     }
 
     public void CancelMode()
     {
         demolitionMode = false;
+        DemolitionTarget = null;
         SelectedDefinition = null;
+        quarterTurns = 0;
         CanPlace = false;
         PlacementStatus = "";
         if (ghost != null)

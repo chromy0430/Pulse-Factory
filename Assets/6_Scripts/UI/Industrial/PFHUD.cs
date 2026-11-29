@@ -49,6 +49,7 @@ namespace PulseFactory.UI
                 { var t = pc != null ? pc.Find(i == 0 ? "Research" : "Traits") : null; if (t != null) { oldShortcuts[i] = t.gameObject; t.gameObject.SetActive(false); } }
             }
             gameObject.AddComponent<PFBuildPresentation>().Initialize(build, panel);
+            DemolitionOverlay.Attach((RectTransform)canvas.transform, build);
             canvas.gameObject.AddComponent<FactoryPopTooltip>().Initialize((RectTransform)canvas.transform, build);
         }
         private void BindAuthoredHud()
@@ -144,10 +145,10 @@ namespace PulseFactory.UI
             int used=0; if(policy!=null&&policy.buildings!=null)foreach(Transform t in policy.buildings)if(t.gameObject.activeSelf&&t.GetComponent<BuildingRuntime>()!=null)used++;
             int max=(policy!=null?policy.baseCapacity:0)+Mathf.FloorToInt(ProgressionState.Instance?.Total(ProgressionEffect.Capacity)??0);
             capacity.text=$"{used} / {max}";
-            pulseTime.text=timer!=null?$"{timer.RemainingTime:00.0} s / {timer.CurrentInterval:0} s":"—";
+            pulseTime.text=timer!=null?$"{timer.RemainingTime:0.0} s / {timer.CurrentInterval:0.#} s":"—";
             string current=ProgressionUI.IsOpen?(progression.CurrentKind==ProgressionKind.Research?"Research":"Trait"):build.BuildMode;
             if(current!=mode){mode=current; for(int i=0;i<5;i++)PFUI.State(tabs[i],i==(mode=="Research"?3:mode=="Trait"?4:mode=="Demolition"?2:mode=="Cable"?1:mode=="Menu"||mode=="Factory"?0:-1));}
-            hint.text=ProgressionUI.IsOpen?"드래그 이동 · 휠 확대/축소\n노드 선택 · ESC 닫기":mode=="Cable"?"포트 선택 · Tab 후보 전환\n우클릭 / ESC 취소":mode=="Factory"?"좌클릭 배치\n우클릭 / ESC 취소":mode=="Demolition"?"대상 클릭 철거\nESC 취소":"B 건설 · R 연구 · T 특성\nX 철거";
+            hint.text=ProgressionUI.IsOpen?"드래그 이동 · 휠 줌\nESC 또는 같은 단축키로 닫기":mode=="Cable"?"Tab 후보 전환 · 우드래그 회전\n우클릭으로 연결 취소":mode=="Factory"?"좌클릭 배치 · Q/E 건물 회전\n우클릭으로 배치 취소":mode=="Demolition"?"대상 클릭 철거\n우클릭으로 취소":"좌드래그 이동 · 우드래그 회전\nWASD 이동 · Shift 가속 · 휠 줌";
         }
         private void OnDisable()
         {

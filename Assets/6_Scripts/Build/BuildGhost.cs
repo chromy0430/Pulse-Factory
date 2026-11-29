@@ -20,8 +20,7 @@ public sealed class BuildGhost : MonoBehaviour
         gridTint = new MaterialPropertyBlock();
         validMaterial = valid;
         invalidMaterial = invalid;
-        stepsX = Mathf.Max(10, Mathf.CeilToInt(footprint.x / (2f * cellSize)) + 1);
-        stepsZ = Mathf.Max(10, Mathf.CeilToInt(footprint.y / (2f * cellSize)) + 1);
+        stepsX = stepsZ = Mathf.Max(10, Mathf.CeilToInt(Mathf.Max(footprint.x, footprint.y) / (2f * cellSize)) + 1);
         vertices = new Vector3[4 * (stepsX + stepsZ + 1)];
         var preview = new GameObject("Preview");
         preview.transform.SetParent(transform, false);
@@ -41,9 +40,10 @@ public sealed class BuildGhost : MonoBehaviour
         gridRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
-    public void Refresh(BuildGrid grid, Vector3 position, bool valid)
+    public void Refresh(BuildGrid grid, Vector3 position, Quaternion turn, bool valid)
     {
         transform.SetPositionAndRotation(position, grid.Rotation);
+        body.transform.localRotation = turn;
         var material = valid ? validMaterial : invalidMaterial;
         body.SetTint(material);
         if (gridMaterial != material)

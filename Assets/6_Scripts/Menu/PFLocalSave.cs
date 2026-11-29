@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.IO;
 using PulseFactory.Progression;
 using UnityEngine;
@@ -72,9 +73,14 @@ namespace PulseFactory.Menu
             else File.Move(temporary,FilePath);
         }
 
-        public static void Load()
+        internal static IEnumerator<object> RestoreWithProgress(Action<float> report)
         {
-            var data = JsonUtility.FromJson<World>(File.ReadAllText(FilePath));
+            string path = FilePath;
+            var read = Task.Run(() => File.ReadAllText(path));
+            while (!read.IsCompleted) yield return null;
+            report(.08f);
+            yield return null;
+            var data = JsonUtility.FromJson<World>(read.GetAwaiter().GetResult());
             if (data == null || data.version != 1 || data.credits < 0 || data.points < 0 ||
                 data.factories == null || data.wires == null || data.levels == null) throw new InvalidDataException("저장 형식을 확인하세요.");
             var catalog = Resources.Load<BuildMenuCatalogSO>(BuildMenuCatalogSO.ResourceName);
@@ -90,6 +96,13 @@ namespace PulseFactory.Menu
                 if (!n || l.level < 0 || l.level > n.MaxLevel) throw new InvalidDataException("연구·특성 데이터가 맞지 않습니다.");
                 levels.Add(l.id,l.level);
             }
+            report(.16f);
+            yield return null;
+
+            const int BatchSize = 8;
+            int completed = 0;
+            int total = data.factories.Count + data.wires.Count * 2 + 1;
+            void ReportItem() => report(.16f + .84f * ++completed / total);
             var root = Find<BuildController>().BuildingRoot;
             var connector = Find<PowerConnectionController>();
             var core = Find<Core>();
@@ -105,6 +118,8 @@ namespace PulseFactory.Menu
                 if (f.paid>=0) ConstructionReceipt.Restore(go,f.paid);
                 if (go.TryGetComponent<CapacitorCharge>(out var cap)) cap.Restore(f.stored,f.charge);
                 nodes.Add(building);
+                ReportItem();
+                if (completed % BatchSize == 0) yield return null;
             }
             var cables=new List<PowerCable>();
             foreach (var w in data.wires)
@@ -114,12 +129,21 @@ namespace PulseFactory.Menu
                 if (!cable) throw new InvalidDataException("저장된 전선의 포트를 복원할 수 없습니다.");
                 if (w.paid>=0) ConstructionReceipt.Restore(cable.gameObject,w.paid);
                 cables.Add(cable);
+                ReportItem();
+                if (completed % BatchSize == 0) yield return null;
             }
             CreditWallet.Instance.RestoreCredit(data.credits);
             Find<PulseTimer>().Restore(data.pulseCount,data.elapsed);
-            for (int i=0;i<cables.Count;i++)
-                foreach (var pulse in data.wires[i].pending)
-                    cables[i].Transmit(PulseData.RestoreDelivery(pulse.id,pulse.power,pulse.original));
+            for (int i = 0; i < cables.Count; i++)
+            {
+                var deliveries = data.wires[i].pending;
+                if (deliveries != null)
+                    foreach (var pulse in deliveries)
+                        cables[i].Transmit(PulseData.RestoreDelivery(pulse.id,pulse.power,pulse.original));
+                ReportItem();
+                if (completed % BatchSize == 0) yield return null;
+            }
+            ReportItem();
         }
         private static PowerPortSlot Port(PowerNode node, PowerPortPosition position)
         {
