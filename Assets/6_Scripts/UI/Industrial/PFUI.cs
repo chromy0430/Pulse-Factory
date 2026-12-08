@@ -7,6 +7,7 @@ namespace PulseFactory.UI
 {
     public static class PFUI
     {
+        public static readonly Vector2 GameplayReferenceResolution = new Vector2(1536, 864);
         public static PFUITheme Theme => PFUITheme.Current;
         public static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
         {

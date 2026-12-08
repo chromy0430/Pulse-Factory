@@ -5,7 +5,7 @@ using PulseFactory.Audio;
 using UnityEngine.EventSystems;
 using PulseFactory.UI;
 
-public sealed class BuildMenuItemView : MonoBehaviour, IPointerEnterHandler
+public sealed class BuildMenuItemView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [SerializeField] private UnityEngine.UI.Button button;
     [SerializeField] private UnityEngine.UI.Image icon;
@@ -71,6 +71,7 @@ public sealed class BuildMenuItemView : MonoBehaviour, IPointerEnterHandler
         PFUI.State(GetComponent<UnityEngine.UI.Image>(),active,false,!button.interactable);
     }
     public void OnPointerEnter(PointerEventData e){hovered?.Invoke(description);HoveredItem?.Invoke(Definition);}
+    public void OnPointerExit(PointerEventData e) => HoveredItem?.Invoke(null);
     private void Click(){if(!button.interactable)return;if(IsCable)cableSelected?.Invoke();else selected?.Invoke(Definition);}
     private void OnDestroy(){if(button!=null)button.onClick.RemoveListener(Click);}
 }

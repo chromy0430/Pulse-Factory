@@ -10,9 +10,10 @@ namespace PulseFactory.UI
         private BuildPanelView panel;
         private Canvas canvas;
         private RectTransform sidebar, statusBox;
+        private readonly Vector3[] panelCorners = new Vector3[4];
         private TextMeshProUGUI title, description, facts, availability, status;
         private UnityEngine.UI.Image icon;
-        private BuildingDefinitionSO hovered;
+        private BuildingDefinitionSO hovered, displayed;
         private float nextRefresh;
         private GameObject originalStatus;
         private bool originalStatusActive;
@@ -26,7 +27,7 @@ namespace PulseFactory.UI
             panelRect.anchorMin=new Vector2(0,0);panelRect.anchorMax=new Vector2(1,0);panelRect.sizeDelta=new Vector2(-20,panelRect.sizeDelta.y);
             PFUI.Box(panelRect);
             var canvasScaler=panel.GetComponent<UnityEngine.UI.CanvasScaler>();
-            if(canvasScaler!=null){canvasScaler.referenceResolution=new Vector2(1280,720);canvasScaler.matchWidthOrHeight=.5f;}
+            if(canvasScaler!=null){canvasScaler.referenceResolution=PFUI.GameplayReferenceResolution;canvasScaler.matchWidthOrHeight=.5f;}
             var heading=panelRect.Find("Title")?.GetComponent<TMP_Text>();
             if(heading!=null){heading.text="건설할 공장 선택";heading.fontSize=22;heading.font=PFUI.Theme.font;}
             var row=panelRect.Find("MenuRow");
@@ -44,14 +45,14 @@ namespace PulseFactory.UI
             var root=PFUI.Rect("BuildDetailsCanvas",transform,Vector2.zero,Vector2.zero);
             canvas=root.gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=60;
             var scale=root.gameObject.AddComponent<UnityEngine.UI.CanvasScaler>();scale.uiScaleMode=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scale.referenceResolution=new Vector2(1280,720);scale.matchWidthOrHeight=.5f;root.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
-            sidebar=PFUI.Rect("BuildingDetails",root,Vector2.zero,new Vector2(288,326));
-            sidebar.anchorMin=sidebar.anchorMax=sidebar.pivot=new Vector2(1,1);sidebar.anchoredPosition=new Vector2(-10,-110);PFUI.Box(sidebar);
+            scale.referenceResolution=PFUI.GameplayReferenceResolution;scale.matchWidthOrHeight=.5f;
+            sidebar=PFUI.Rect("BuildingDetails",root,Vector2.zero,new Vector2(288,252));
+            sidebar.anchorMin=sidebar.anchorMax=sidebar.pivot=new Vector2(1,0);PFUI.Box(sidebar, raycast: false);
             title=PFUI.Text("Title",sidebar,"",new Vector2(18,12),new Vector2(252,34),26);
-            icon=PFUI.Icon("Icon",sidebar,"Factory",new Vector2(18,60),56);
-            description=PFUI.Text("Description",sidebar,"",new Vector2(88,57),new Vector2(180,64),16);description.fontStyle=FontStyles.Normal;
-            facts=PFUI.Text("Facts",sidebar,"",new Vector2(20,132),new Vector2(248,99),17);facts.lineSpacing=10;
-            availability=PFUI.Text("Availability",sidebar,"",new Vector2(20,238),new Vector2(248,84),16);
+            icon=PFUI.Icon("Icon",sidebar,"Factory",new Vector2(18,48),50);
+            description=PFUI.Text("Description",sidebar,"",new Vector2(88,48),new Vector2(180,58),16);description.fontStyle=FontStyles.Normal;
+            facts=PFUI.Text("Facts",sidebar,"",new Vector2(20,108),new Vector2(248,69),16);
+            availability=PFUI.Text("Availability",sidebar,"",new Vector2(20,184),new Vector2(248,62),16);
             statusBox=PFUI.Rect("BuildStatus",root,new Vector2(10,110),new Vector2(620,38));PFUI.Box(statusBox);
             status=PFUI.Text("Text",statusBox,"",new Vector2(14,3),new Vector2(592,32),17);
             status.enableAutoSizing=true;status.fontSizeMin=12;status.fontSizeMax=17;
@@ -63,8 +64,10 @@ namespace PulseFactory.UI
         {
             if(canvas==null)return;
             var hud=GetComponent<PFHUD>();canvas.enabled=!ProgressionUI.IsOpen && hud!=null && hud.enabled;
-            if(Time.unscaledTime<nextRefresh)return;nextRefresh=Time.unscaledTime+.1f;
             var definition=build.SelectedDefinition!=null?build.SelectedDefinition:panel.IsOpen?hovered:null;
+            if (definition && definition == displayed && Time.unscaledTime < nextRefresh) return;
+            displayed = definition;
+            nextRefresh = Time.unscaledTime + .1f;
             sidebar.gameObject.SetActive(definition!=null);
             statusBox.gameObject.SetActive(build.BuildMode!="Idle" && !panel.IsOpen);
             status.text=panel.Status;
@@ -84,6 +87,24 @@ namespace PulseFactory.UI
             availability.text=!unlocked?reason:!affordable?costReason:!room?capacityReason:build.SelectedDefinition!=null?build.PlacementStatus:"크레딧 충분 · 수용량 여유\n배치할 위치를 선택하세요.";
             availability.text+="\n배치 후 전선 연결 필요";
         }
+        private void LateUpdate()
+        {
+            if (!canvas || !canvas.enabled || !sidebar.gameObject.activeSelf) return;
+            var root = (RectTransform)canvas.transform;
+            float bottom = 78f;
+            if (panel.IsOpen)
+            {
+                panel.PanelRect.GetWorldCorners(panelCorners);
+                Vector2 top = RectTransformUtility.WorldToScreenPoint(null, panelCorners[1]);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(root, top, null, out Vector2 local);
+                bottom = Mathf.Max(bottom, local.y - root.rect.yMin + 12f);
+            }
+            float available = root.rect.height - bottom - 108f;
+            float fit = Mathf.Clamp(available / sidebar.rect.height, 0.65f, 1f);
+            sidebar.localScale = Vector3.one * fit;
+            sidebar.anchoredPosition = new Vector2(-10f, bottom);
+        }
+
         private void OnDestroy(){BuildMenuItemView.HoveredItem-=Hover;if(canvas!=null)Destroy(canvas.gameObject);}
         private void OnDisable()
         {

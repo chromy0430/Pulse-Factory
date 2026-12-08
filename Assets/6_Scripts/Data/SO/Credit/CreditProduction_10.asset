@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d99294f3e53ac834a9561397e13e7fe7, type: 3}
   m_Name: CreditProduction_10
   m_EditorClassIdentifier: Assembly-CSharp::CreditProductionEffectSO
-  creditPerPulse: 10
+  baseCreditPerPulse: 30

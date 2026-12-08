@@ -18,7 +18,7 @@ MonoBehaviour:
   buildCost: 100
   prefab: {fileID: 1954214676692155143, guid: a1c6576377e845641bbe264b2f3f7c27, type: 3}
   maxInputs: 1
-  maxOutputs: 2
+  maxOutputs: 1
   effects:
   - {fileID: 11400000, guid: 67c440dde254b3a4384affc7dfa9e3e5, type: 2}
   showInBuildMenu: 1

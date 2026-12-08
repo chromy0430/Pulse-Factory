@@ -86,7 +86,7 @@ namespace PulseFactory.Progression
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 100;
             var scaler = canvasRoot.gameObject.AddComponent<UnityEngine.UI.CanvasScaler>();
             scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = .5f;
+            scaler.referenceResolution = PFUI.GameplayReferenceResolution; scaler.matchWidthOrHeight = .5f;
             canvasRoot.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
             ProgressionUIFactory.Button("Research", canvasRoot, "연구 [R]", new Vector2(20, 100), new Vector2(120, 40), () => Open(ProgressionKind.Research));
             ProgressionUIFactory.Button("Traits", canvasRoot, "특성 [T]", new Vector2(150, 100), new Vector2(120, 40), () => Open(ProgressionKind.Trait));

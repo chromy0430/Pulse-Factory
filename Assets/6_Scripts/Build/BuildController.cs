@@ -70,6 +70,9 @@ public sealed class BuildController : MonoBehaviour
         if (panel != null) panel.SetOpen(false);
     }
 
+    private int lastPlacementFrame = -1;
+    public bool PlacedThisFrame => lastPlacementFrame == Time.frameCount;
+
     private void Update()
     {
         if (PulseFactory.Menu.PFMenuScreen.BlocksGameplay) return;
@@ -88,8 +91,7 @@ public sealed class BuildController : MonoBehaviour
         if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) ||
             WorldMouseGesture.SecondaryClick)
         {
-            CancelMode();
-            panel.SetOpen(false);
+            TryCancelMode();
             return;
         }
         if (demolitionMode)
@@ -206,6 +208,7 @@ public sealed class BuildController : MonoBehaviour
             Destroy(instance);
             return null;
         }
+        lastPlacementFrame = Time.frameCount;
         GameSounds.Play(GameSounds.Place);
         return runtime;
     }
@@ -224,6 +227,14 @@ public sealed class BuildController : MonoBehaviour
         string label = target.Cable ? "전선" : target.GetComponent<PowerNode>().DisplayName;
         panel.SetStatus($"철거 · {label} · 환급 {target.Quote()} 크레딧 · 좌클릭 확정");
         if (WorldMouseGesture.PrimaryClick) target.Demolish();
+    }
+
+    public bool TryCancelMode()
+    {
+        if (BuildMode == "Idle") return false;
+        CancelMode();
+        if (panel != null && panel.IsOpen) panel.SetOpen(false);
+        return true;
     }
 
     public void CancelMode()

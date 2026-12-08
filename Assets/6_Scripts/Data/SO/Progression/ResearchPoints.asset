@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ca8b981b3d23ec44aa60dcb697a0a8d, type: 3}
   m_Name: ResearchPoints
   m_EditorClassIdentifier: Assembly-CSharp::PulseFactory.Progression.ResearchPointEffectSO
-  pointsPerPulse: 1
+  pointsPerPulse: 10

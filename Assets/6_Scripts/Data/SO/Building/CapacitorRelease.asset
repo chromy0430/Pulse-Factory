@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: CapacitorRelease
   m_EditorClassIdentifier: Assembly-CSharp::CapacitorEffectSO
   pulsesPerRelease: 2
-  releaseMultiplier: 2
+  releaseMultiplier: 10

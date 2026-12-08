@@ -40,6 +40,8 @@ namespace PulseFactory.Menu
         private void Awake()
         {
             active=this; dialog.SetActive(false);
+            var dialogFit = dialog.GetComponentInChildren<PFMenuFit>(true);
+            if (dialogFit) dialogFit.ScaleMultiplier = 1280f / UI.PFUI.GameplayReferenceResolution.x;
             Bind(resume,Close); Bind(close,Close); Bind(home,ReturnHome); Bind(settings,()=>options.Tab(0));
             Bind(save,()=>SaveWorld()); Bind(quit,Quit); Bind(titleQuit,Quit);
             Bind(startNew,()=>Enter(false)); Bind(continueGame,()=>Enter(true)); Bind(titleOptions,Open);
@@ -79,6 +81,8 @@ namespace PulseFactory.Menu
                 consumedFrame = Time.frameCount;
                 FindFirstObjectByType<PulseFactory.Progression.ProgressionUI>()?.Close();
             }
+            else if (!titleScene && FindFirstObjectByType<BuildController>() is { } build && build.TryCancelMode())
+                consumedFrame = Time.frameCount;
             else Open();
         }
         public void Open()

@@ -54,7 +54,7 @@ namespace PulseFactory.UI
             var mouse = Mouse.current;
             if (!panel || mouse == null) return;
             if (!view) view = Camera.main;
-            if (!view || !build || build.BuildMode != "Idle" || ProgressionUI.IsOpen ||
+            if (!view || !build || build.PlacedThisFrame || build.BuildMode != "Idle" || ProgressionUI.IsOpen ||
                 (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
                 WorldMouseGesture.SecondaryClick)
             {

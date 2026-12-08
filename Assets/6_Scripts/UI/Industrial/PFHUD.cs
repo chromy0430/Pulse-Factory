@@ -36,6 +36,8 @@ namespace PulseFactory.UI
             policy = build != null ? build.GetComponent<ProgressionBuildPolicy>() : null;
             if (build == null || panel == null) { enabled = false; yield break; }
             if (transform.Find("HUD")) BindAuthoredHud(); else Create();
+            if (canvas.TryGetComponent<UnityEngine.UI.CanvasScaler>(out var scaler))
+                scaler.referenceResolution = PFUI.GameplayReferenceResolution;
             var list = new System.Collections.Generic.List<Canvas>();
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (c.name == "ResourceBar_Canvas" || c.name == "Charge_Canvas") list.Add(c);
@@ -75,7 +77,7 @@ namespace PulseFactory.UI
             canvas = root.gameObject.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 200;
             var scaler = root.gameObject.AddComponent<UnityEngine.UI.CanvasScaler>();
             scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280,720); scaler.matchWidthOrHeight = .5f;
+            scaler.matchWidthOrHeight = .5f;
             root.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
             var top = PFUI.Rect("StatusBar", root, Vector2.zero, Vector2.zero);
             PFUI.Stretch(top, new Vector2(0,1), Vector2.one, new Vector2(10,-54), new Vector2(-10,-8));
